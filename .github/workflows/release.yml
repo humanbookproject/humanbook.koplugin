@@ -1,0 +1,21 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish the plugin zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git archive --prefix=humanbook.koplugin/ -o humanbook.koplugin.zip HEAD
+          gh release create "$GITHUB_REF_NAME" humanbook.koplugin.zip --title "Human Book plugin ${GITHUB_REF_NAME#v}" --notes "Unzip into KOReader's plugins folder. Instructions: https://humanbookproject.com/install"
