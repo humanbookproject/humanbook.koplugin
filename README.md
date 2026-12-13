@@ -10,19 +10,19 @@ Read your [Human Book](https://humanbookproject.com) library in KOReader, in ste
 
 **Explain and Chat.** Select a word or passage and tap Explain, or ask your own question. Answers stay within what you have read unless you ask for spoilers.
 
-<br clear="left">
+<br clear="left"><br>
 
 <img src=".github/readme/ios-continue.png" align="left" width="30%" hspace="12" vspace="8" alt="The Human Book iPhone app: Continue from 62%? Kobo, just now.">
 
 **Switch devices.** Put down the Kobo and pick up your phone, or the web, where you stopped. Highlights, notes and bookmarks come with you.
 
-<br clear="left">
+<br clear="left"><br>
 
 <img src=".github/readme/library.png" align="left" width="30%" hspace="12" vspace="8" alt="The Human Book library on a Kobo, as a grid of covers.">
 
 **Your library.** Books you add to Human Book download to the Kobo.
 
-<br clear="left">
+<br clear="left"><br>
 
 ## Install
 
