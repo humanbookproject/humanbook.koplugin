@@ -1,39 +1,42 @@
 # Human Book for KOReader
 
-![Two Kobo screens. On the left, a passage from Frankenstein is selected and the menu shows Explain and Chat first. On the right, the chat explains the passage.](.github/readme/hero.png)
+![Human Book on a Kobo: Explain on a character, a spoiler-free answer, then a question about a passage.](.github/readme/hero.gif)
 
 Read your [Human Book](https://humanbookproject.com) library in KOReader, in step with your phone and the web.
 
-Each Human Book release publishes a build here. Install instructions: https://humanbookproject.com/install
+## Features
 
-## What it does
+- Your library, downloaded to the Kobo.
 
-- Shows your Human Book library and downloads its books.
-- Keeps your place, highlights, notes and bookmarks in step with the web and your phone.
-- Answers questions about a passage: select it and tap **Explain** or **Chat**.
+  <img src=".github/readme/library.png" width="300" alt="The Human Book library on a Kobo, as a grid of covers.">
+
+- Your place, highlights, notes and bookmarks, synced with the web and your phone.
+
+  <img src=".github/readme/continue.png" width="420" alt="Continue from 62%? iPhone, just now. Stay here or Go there.">
+
+- Explain and Chat, without spoilers past where you have read.
 
 ## Install
 
-1. Install the plugin in one of two ways:
-   - With the [App Store plugin](https://github.com/omer-faruq/appstore.koplugin): open **Tools > App Store**, find Human Book and tap **Install**.
-   - By hand: download `humanbook.koplugin.zip` from the [latest release](https://github.com/humanbookproject/humanbook.koplugin/releases/latest) and unzip it into KOReader's `plugins` folder. On a Kobo, that is `.adds/koreader/plugins/`.
-2. Restart KOReader, open the menu, tap the **H** tab and then **Sign in**, and scan the QR code with your phone.
+1. Install [KOReader](https://github.com/koreader/koreader/wiki/Installation-on-Kobo-devices).
+2. Install the plugin with the [App Store](https://github.com/omer-faruq/appstore.koplugin) plugin, or unzip the [latest release](https://github.com/humanbookproject/humanbook.koplugin/releases/latest) into `.adds/koreader/plugins/`.
+3. Restart KOReader.
+4. Tap **H > Sign in** and scan the code with your phone.
 
-To update, tap **H > Settings > Check for updates**.
+A coding agent such as Claude Code can follow these steps for you.
 
 ## What it sends
 
-The plugin connects to `api.humanbookproject.com`, and to `auth.humanbookproject.com` to sign in. It sends:
+To `api.humanbookproject.com` and `auth.humanbookproject.com`:
 
-- your reading position and the device's name, so your other devices can open the book where you stopped
-- your highlights, notes and bookmarks
-- the passage and your question when you use Explain or Chat
-- books you add to your library
-- feedback and ratings you send
+- your reading position and device name
+- highlights, notes and bookmarks
+- the passage and question when you use Explain or Chat
+- books you add, and feedback you send
 
 ## Tested on
 
-A Kobo Clara Colour with Kobo software 4.45 and KOReader v2026.07.1. The plugin needs KOReader v2026.07.1 or later.
+Kobo Clara Colour, Kobo software 4.45, KOReader v2026.07.1.
 
 Found a problem? Open an issue.
 
