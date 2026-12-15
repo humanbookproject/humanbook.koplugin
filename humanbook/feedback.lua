@@ -3,7 +3,8 @@ Rating a chat answer: the body `POST /chat/feedback` takes.
 
 Web and iPhone send the same thing: the rated reply's id, the rating (1 or -1,
 or 0 to take it back), an optional note and the conversation up to the reply,
-so a poor answer can be read back with what led to it. The Kobo offers no
+so a poor answer can be read back with what led to it. The Kobo can add a
+screenshot of the chat. The Kobo offers no
 reasons to pick from, since choosing one before typing is a step too many on
 e-ink; whatever the reader writes goes in `comment`.
 ]]
@@ -65,6 +66,7 @@ function Feedback.body(args)
         mode = "text",
         chunkIndex = args.chunk_index,
         conversation = conversation,
+        screenshot = args.screenshot,
     }
 end
 

@@ -26,6 +26,9 @@ Api.SERVERS = {
     local_dev = "http://localhost:2421",
 }
 
+-- The API refuses a larger feedback screenshot, in bytes before base64.
+Api.MAX_SCREENSHOT = 4 * 1024 * 1024
+
 function Api:new(o)
     o = o or {}
     setmetatable(o, self)
@@ -98,6 +101,7 @@ function Api:sendFeedback(feedback)
         email = email ~= "" and email or nil,
         -- Updates go to an address, so there is nothing to subscribe without one.
         subscribe = email ~= "" and feedback.subscribe == true or nil,
+        screenshot = feedback.screenshot,
         page = feedback.page,
         bookId = feedback.book_id,
         appVersion = feedback.app_version,

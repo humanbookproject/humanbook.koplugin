@@ -319,6 +319,33 @@ function Sync.savedLibrary(entries)
     return saved
 end
 
+--- Record a position read on this Kobo in the saved library, as the server
+-- will once it is uploaded: the book's progress becomes the event's and the
+-- book moves to the top, where the server puts the book read last. Wi-Fi is
+-- mostly off, so without this the library shows the last Sync's order and
+-- progress until the next one.
+-- @tparam table saved Sync.savedLibrary's list, changed in place
+-- @tparam string slug
+-- @tparam table event Sync.event
+-- @treturn boolean whether the library changed
+function Sync.readInLibrary(saved, slug, event)
+    if type(saved) ~= "table" or type(event) ~= "table" then return false end
+    local at = Sync.parseIso(event.occurredAt)
+    if not at then return false end
+    for i, entry in ipairs(saved) do
+        if type(entry) == "table" and type(entry.book) == "table" and entry.book.slug == slug then
+            local known = Sync.parseIso(entry.positionAt)
+            if known and known > at then return false end
+            entry.positionAt = event.occurredAt
+            if event.percentage then entry.currentPercentage = event.percentage end
+            table.remove(saved, i)
+            table.insert(saved, 1, entry)
+            return true
+        end
+    end
+    return false
+end
+
 --- How long ago, in its largest whole unit: "now" under a minute (or when the
 -- clock was set back), else "minute", "hour" or "day" and how many.
 function Sync.elapsed(seconds)

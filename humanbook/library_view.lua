@@ -10,6 +10,8 @@ alone. Project: Title's modules carry the same names but depend on its own
 fonts, settings and version checks, so they are never used here.
 ]]
 
+local _ = require("gettext")
+
 local LibraryView = {}
 
 LibraryView.LIST = "list"
@@ -53,35 +55,56 @@ function LibraryView.bookInfoManager()
     return load().bookinfomanager
 end
 
---- Run `fn` with the cover browser's "Show file properties" off. Every library
--- book is an EPUB, so the list's "epub" says nothing; the setting is the
--- reader's own for every file list, so it is only answered here, while the
--- library draws.
-local function withoutFileInfo(BookInfoManager, fn, ...)
-    local get = BookInfoManager.getSetting
+--- Run `fn`, which draws library books, with two of the cover browser's
+-- answers changed. Both are only changed while the library draws, since the
+-- cover browser is shared with every other file list.
+--
+-- "Show file properties" is off: every library book is an EPUB, so the list's
+-- "epub" says nothing.
+--
+-- A book not on this Kobo has no EPUB to read, so `placeholder(file)` describes
+-- it. Saying that its cover was looked for and not found makes the cover
+-- browser draw its own placeholder, the same size as a cover.
+local function drawing(BookInfoManager, placeholder, fn, ...)
+    local get, getBookInfo = BookInfoManager.getSetting, BookInfoManager.getBookInfo
     BookInfoManager.getSetting = function(this, key, ...)
         if key == "hide_file_info" then return true end
         return get(this, key, ...)
     end
+    BookInfoManager.getBookInfo = function(this, file, ...)
+        return placeholder(file) or getBookInfo(this, file, ...)
+    end
     local ok, err = pcall(fn, ...)
-    BookInfoManager.getSetting = get
+    BookInfoManager.getSetting, BookInfoManager.getBookInfo = get, getBookInfo
     if not ok then error(err, 0) end
 end
 
 --- Fields for Menu:new that draw it as `view`. They go in before init, which
 -- lays out the first page. `progress(file)` is the synced progress of the book
--- at `file`, 0 to 100, or nil before it is started.
-function LibraryView.menuFields(view, progress)
+-- at `file`, 0 to 100, or nil before it is started. `missing(file)` is the
+-- title of a book not on this Kobo, or nil for one that is.
+function LibraryView.menuFields(view, progress, missing)
     local loaded = load()
     local CoverMenu, BookInfoManager = loaded.covermenu, loaded.bookinfomanager
     local BookList = require("ui/widget/booklist")
+    local function placeholder(file)
+        local title = missing(file)
+        if not title then return nil end
+        return {
+            -- A placeholder in the grid prints the menu item's own text, which
+            -- is the title; given a title as well, it prints both.
+            title = view ~= LibraryView.GRID and title or nil,
+            authors = _("Not downloaded"),
+            cover_fetched = true,
+        }
+    end
     local fields = {
         updateItems = function(menu, ...)
-            withoutFileInfo(BookInfoManager, CoverMenu.updateItems, menu, ...)
+            drawing(BookInfoManager, placeholder, CoverMenu.updateItems, menu, ...)
             -- Rows whose cover was not ready draw again once it is.
             for _, item in ipairs(menu.items_to_update or {}) do
                 local update = item.update
-                item.update = function(this, ...) withoutFileInfo(BookInfoManager, update, this, ...) end
+                item.update = function(this, ...) drawing(BookInfoManager, placeholder, update, this, ...) end
             end
         end,
         -- The cover browser shows progress from KOReader's own record of this

@@ -28,6 +28,7 @@ local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local filemanagerutil = require("apps/filemanager/filemanagerutil")
 local lfs = require("libs/libkoreader-lfs")
 local logger = require("logger")
+local mime = require("mime")
 local util = require("util")
 local _ = require("gettext")
 local N_ = _.ngettext
@@ -703,13 +704,15 @@ local FEEDBACK_PROMPT = _("Ask a question or share what you like, don't like, wo
 local FEEDBACK_EMAIL_HINT = _("Email (optional)")
 local FEEDBACK_EMAIL_NOTE = _("Leave an email if you'd like a response or to know when it's fixed!")
 local FEEDBACK_SUBSCRIBE = _("Send me updates")
+local FEEDBACK_SCREENSHOT = _("Include a screenshot of this page")
+local FEEDBACK_NO_SCREENSHOT = _("Couldn't take the screenshot.") .. "\n" .. _("Untick it to send without one.")
 local FEEDBACK_FAILED = _("Your feedback wasn’t sent") .. "\n" .. _("Try sending it again.")
 local FEEDBACK_THANKS = _("Thanks!") .. "\n\n"
     .. _("If you've left your email we'll respond when we check your feedback, otherwise just check back soon.")
 
 --- Send feedback, as on the web. Signed in, the account says who sent it;
 -- signed out, an optional email does, with an unticked Send me updates. Typing on e-ink is slow, so the text is
--- kept as a draft until it has been sent.
+-- kept as a draft until it has been sent. `failed` says why it was not.
 function HumanBook:showFeedback(failed)
     local draft = self.feedback_draft or {}
     local signed_in = self:signedIn()
@@ -719,10 +722,10 @@ function HumanBook:showFeedback(failed)
     if not signed_in then
         fields[2] = { text = draft.email or "", hint = FEEDBACK_EMAIL_HINT }
     end
-    local dialog, subscribe
+    local dialog, subscribe, include_screenshot
     dialog = MultiInputDialog:new{
         title = _("Send feedback"),
-        description = failed and FEEDBACK_FAILED or nil,
+        description = failed,
         fields = fields,
         buttons = {{
             { text = _("Cancel"), id = "close", callback = function() UIManager:close(dialog) end },
@@ -737,8 +740,18 @@ function HumanBook:showFeedback(failed)
                         message = message,
                         email = values[2],
                         subscribe = subscribe and subscribe.checked or false,
+                        include_screenshot = include_screenshot.checked,
                     }
                     UIManager:close(dialog)
+                    -- Now, while the page the reader is writing about shows:
+                    -- sending may first ask for Wi-Fi.
+                    if include_screenshot.checked then
+                        self.feedback_draft.screenshot = self:captureScreenshot()
+                        if not self.feedback_draft.screenshot then
+                            self:showFeedback(FEEDBACK_NO_SCREENSHOT)
+                            return
+                        end
+                    end
                     self:sendFeedback(signed_in)
                 end,
             },
@@ -760,8 +773,31 @@ function HumanBook:showFeedback(failed)
         subscribe = CheckButton:new{ text = FEEDBACK_SUBSCRIBE, checked = draft.subscribe or false, parent = dialog }
         dialog:addWidget(subscribe)
     end
+    include_screenshot = CheckButton:new{
+        text = FEEDBACK_SCREENSHOT,
+        checked = draft.include_screenshot ~= false,
+        parent = dialog,
+    }
+    dialog:addWidget(include_screenshot)
     UIManager:show(dialog)
     dialog:onShowKeyboard()
+end
+
+--- The screen as KOReader's own screenshots save it, in base64 for the API.
+-- @treturn string|nil
+function HumanBook:captureScreenshot()
+    local path = self:coverCacheDir() .. "/feedback.png"
+    UIManager:forceRePaint()
+    local ok, err = pcall(function() Device.screen:shot(path) end)
+    local file = ok and io.open(path, "rb")
+    local image = file and file:read("*a")
+    if file then file:close() end
+    os.remove(path)
+    if not image or image == "" or #image > Api.MAX_SCREENSHOT then
+        logger.warn("Human Book: no feedback screenshot:", err, "bytes:", image and #image)
+        return nil
+    end
+    return (mime.b64(image))
 end
 
 function HumanBook:sendFeedback(signed_in)
@@ -770,7 +806,7 @@ function HumanBook:sendFeedback(signed_in)
             -- A lapsed sign-in must not lose the message; it is kept to send again.
             if err then
                 logger.warn("Human Book: feedback not sent:", err)
-                self:showFeedback(true)
+                self:showFeedback(FEEDBACK_FAILED)
                 return
             end
             local draft = self.feedback_draft
@@ -782,6 +818,7 @@ function HumanBook:sendFeedback(signed_in)
                 message = draft.message,
                 email = not signed_in and draft.email or nil,
                 subscribe = not signed_in and draft.subscribe or nil,
+                screenshot = draft.screenshot,
                 page = self.ui.document and "kobo:reader" or "kobo:library",
                 book_id = self.ui.document and self:currentBook() and self:currentBook().id or nil,
                 app_version = Update.label(Version),
@@ -794,7 +831,7 @@ function HumanBook:sendFeedback(signed_in)
             UIManager:close(sending)
             if not ok then
                 logger.warn("Human Book: feedback not sent:", send_err)
-                self:showFeedback(true)
+                self:showFeedback(FEEDBACK_FAILED)
                 return
             end
             self.feedback_draft = nil
@@ -1060,17 +1097,20 @@ function HumanBook:addRatingButtons(viewer, conversation)
 end
 
 --- The thumb already chosen takes the rating back. The other asks for an
--- optional note, so a rating is two taps, Send included.
-function HumanBook:rateAnswer(conversation, turn, rating, refresh)
+-- optional note, so a rating is two taps, Send included. `note` is one typed
+-- before a screenshot failed.
+function HumanBook:rateAnswer(conversation, turn, rating, refresh, note)
     if turn.rating == rating then
-        self:sendRating(conversation, turn, 0, nil, function()
+        self:sendRating(conversation, turn, 0, nil, nil, function()
             turn.rating = nil
             refresh()
         end)
         return
     end
-    local dialog
+    local dialog, include_screenshot
     dialog = InputDialog:new{
+        input = note,
+        description = note and FEEDBACK_NO_SCREENSHOT or nil,
         title = rating == 1 and _("Good answer") or _("Poor answer"),
         input_hint = rating == 1 and _("What was good about it? (optional)") or _("What was wrong with it? (optional)"),
         allow_newline = true,
@@ -1081,9 +1121,17 @@ function HumanBook:rateAnswer(conversation, turn, rating, refresh)
                 text = _("Send"),
                 id = "send",
                 callback = function()
-                    local note = dialog:getInputText()
+                    local text = dialog:getInputText()
                     UIManager:close(dialog)
-                    self:sendRating(conversation, turn, rating, note, function()
+                    local screenshot
+                    if include_screenshot.checked then
+                        screenshot = self:captureScreenshot()
+                        if not screenshot then
+                            self:rateAnswer(conversation, turn, rating, refresh, text)
+                            return
+                        end
+                    end
+                    self:sendRating(conversation, turn, rating, text, screenshot, function()
                         turn.rating = rating
                         refresh()
                         UIManager:show(InfoMessage:new{ text = _("Thanks. Sent with this chat."), timeout = 2 })
@@ -1092,11 +1140,13 @@ function HumanBook:rateAnswer(conversation, turn, rating, refresh)
             },
         } },
     }
+    include_screenshot = CheckButton:new{ text = FEEDBACK_SCREENSHOT, checked = true, parent = dialog }
+    dialog:addWidget(include_screenshot)
     UIManager:show(dialog)
     dialog:onShowKeyboard()
 end
 
-function HumanBook:sendRating(conversation, turn, rating, note, done)
+function HumanBook:sendRating(conversation, turn, rating, note, screenshot, done)
     local body = Feedback.body{
         id = Feedback.uuid(Sync.randomHex(16, readRandom)),
         message_id = turn.message_id,
@@ -1105,6 +1155,7 @@ function HumanBook:sendRating(conversation, turn, rating, note, done)
         comment = note,
         chunk_index = turn.chunk_index,
         messages = conversation.messages,
+        screenshot = screenshot,
     }
     NetworkMgr:runWhenOnline(function()
         self:apiRequest("POST", "/chat/feedback", body, function(status, _data, err)
@@ -1252,7 +1303,7 @@ function HumanBook:installUpdate(published, token)
 end
 
 --- Tools for testing the plugin, hidden from readers. Shown in the emulator,
--- to an account with the developer claim, when a developer token or a server
+-- to an account with the developer claim, when an access token or a server
 -- other than production is already set (so a developer can always switch
 -- back), or when settings/humanbook.lua has developer = true.
 function HumanBook:developerMode()
@@ -1266,26 +1317,12 @@ end
 function HumanBook:developerMenuItems()
     return {
         {
-            text = _("Position probe"),
-            help_text = _("Shows how the current page maps to an Human Book chunk. Used to verify position sync."),
-            enabled_func = function() return self:currentBook() ~= nil end,
-            callback = function() self:probePosition() end,
-        },
-        {
             text = _("Server"),
             sub_item_table = {
                 self:serverMenuItem("production", _("Production (api.humanbookproject.com)")),
                 self:serverMenuItem("dev", _("Dev (dev-api.humanbookproject.com)")),
                 self:serverMenuItem("local_dev", _("Local (localhost:2421)")),
             },
-        },
-        {
-            text_func = function()
-                return self.settings:readSetting("token") and _("Developer access token: set") or _("Developer access token")
-            end,
-            enabled_func = function() return self.auth.tokens == nil end,
-            keep_menu_open = true,
-            callback = function(touchmenu_instance) self:editToken(touchmenu_instance) end,
         },
     }
 end
@@ -1302,42 +1339,6 @@ function HumanBook:serverMenuItem(key, label)
             self:flushSettings()
         end,
     }
-end
-
-function HumanBook:editToken(touchmenu_instance)
-    local dialog
-    dialog = InputDialog:new{
-        title = _("Human Book access token"),
-        description = _("Sign in at humanbookproject.com, open humanbookproject.com/api/token and paste the token here."),
-        input = self.settings:readSetting("token", ""),
-        text_type = "password",
-        buttons = {{
-            {
-                text = _("Cancel"),
-                id = "close",
-                callback = function() UIManager:close(dialog) end,
-            },
-            {
-                text = _("Save"),
-                is_enter_default = true,
-                callback = function()
-                    local token = util.trim(dialog:getInputText() or "")
-                    if token ~= self.settings:readSetting("token", "") then self:forgetLibrary() end
-                    if token == "" then
-                        self.settings:delSetting("token")
-                    else
-                        self.settings:saveSetting("token", token)
-                    end
-                    self:flushSettings()
-                    self:refreshMenu()
-                    UIManager:close(dialog)
-                    if touchmenu_instance then touchmenu_instance:updateItems() end
-                end,
-            },
-        }},
-    }
-    UIManager:show(dialog)
-    dialog:onShowKeyboard()
 end
 
 --- The library opens from the list saved at the last load or Sync, so it
@@ -1382,22 +1383,25 @@ function HumanBook:setLibraryView(view)
 end
 
 --- A downloaded book is an EPUB the cover browser draws with its cover and
--- progress. One not on this Kobo has no file, so it is drawn as a plain tile or
--- row with "Not downloaded" where a folder shows its count.
+-- progress. One not on this Kobo is drawn the same way with a placeholder cover
+-- (LibraryView.menuFields), so every row and tile lines up.
 function HumanBook:libraryItems(entries)
     local items = {}
     -- Synced progress by file, for the cover browser (LibraryView.menuFields).
     self.library_progress = {}
+    -- Titles by file of the books not on this Kobo.
+    self.library_missing = {}
     for _i, entry in ipairs(entries or {}) do
         local path = self:bookPath(entry.book)
         local downloaded = util.fileExists(path)
         if downloaded and Sync.progressLabel(entry) then
             self.library_progress[path] = Sync.percent(entry.currentPercentage)
         end
+        if not downloaded then self.library_missing[path] = entry.book.title end
         table.insert(items, {
             text = entry.book.title,
-            file = downloaded and path or nil,
-            mandatory = downloaded and "" or _("Not downloaded"),
+            file = path,
+            mandatory = "",
             entry = entry,
         })
     end
@@ -1410,7 +1414,8 @@ function HumanBook:openLibraryMenu(entries)
         self:notify(_("Your Human Book library is empty."))
         return
     end
-    local fields = LibraryView.menuFields(self:libraryView(), function(file) return self.library_progress[file] end)
+    local fields = LibraryView.menuFields(self:libraryView(), function(file) return self.library_progress[file] end,
+        function(file) return self.library_missing[file] end)
     fields.name = "humanbook_library"
     fields.title = _("Human Book library")
     fields.item_table = items
@@ -1440,7 +1445,12 @@ function HumanBook:updateLibraryMenu()
 end
 
 function HumanBook:saveLibrary(entries)
-    self.settings:saveSetting("library", Sync.savedLibrary(entries))
+    local saved = Sync.savedLibrary(entries)
+    -- Positions still waiting to upload are newer than what the server sent.
+    for _, queued in ipairs(self.queue or {}) do
+        Sync.readInLibrary(saved, queued.slug, queued.event)
+    end
+    self.settings:saveSetting("library", saved)
     self:flushSettings()
     self:updateLibraryMenu()
 end
@@ -1859,43 +1869,6 @@ function HumanBook:gotoChunk(structure, chunk_index, locator)
     return true, precise and locator or nil
 end
 
-function HumanBook:probePosition()
-    self:withNetwork(function()
-        local lines
-        local book = self:currentBook()
-        local structure, err
-        if not self.ui.rolling then
-            err = "only reflowable (EPUB) documents are supported"
-        elseif book then
-            structure, err = self:structureFor(book.id)
-        else
-            err = "not a Human Book book"
-        end
-        local xpointer = self.ui.document:getXPointer()
-        local chunk
-        if structure then
-            chunk, err = Position.chunkAt(structure, self:fragmentsFor(structure), xpointer, self:compareXPointers())
-        end
-        lines = { "XPointer: " .. tostring(xpointer), "" }
-        if chunk then
-            table.insert(lines, "Chunk index: " .. chunk.index)
-            table.insert(lines, "Spine index: " .. chunk.spine_index)
-            table.insert(lines, "Element XPath: " .. chunk.element_xpath)
-            table.insert(lines, "Chunk XPointer: " .. tostring(Position.chunkXPointer(chunk, self:fragmentsFor(structure))))
-            table.insert(lines, "")
-            table.insert(lines, "Chunk starts: " .. tostring(chunk.text_preview))
-        else
-            table.insert(lines, "No chunk: " .. tostring(err))
-        end
-        local report = table.concat(lines, "\n")
-        logger.info("Human Book position probe:\n" .. report)
-        UIManager:show(TextViewer:new{
-            title = _("Human Book position probe"),
-            text = report,
-        })
-    end)
-end
-
 function HumanBook:deviceId()
     local id = self.settings:readSetting("device_id")
     if not id then
@@ -2034,6 +2007,8 @@ end
 
 function HumanBook:enqueue(slug, event)
     Sync.enqueue(self.queue, slug, event, self.inflight)
+    -- Saved with the queue; the library is only read when it is opened.
+    Sync.readInLibrary(self.settings:readSetting("library"), slug, event)
     if event.cause ~= "open" then self.position_times[slug] = event.occurredAt end
     Diagnostics.log("position_queued", {
         book = slug, event_id = event.id, cause = event.cause, chunk = event.chunkIndex,
