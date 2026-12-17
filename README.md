@@ -1,6 +1,6 @@
 # Human Book for KOReader
 
-![Human Book on a Kobo: Explain on a character, a spoiler-free answer, then a question about a passage.](.github/readme/hero.gif)
+<img src=".github/readme/hero.gif" width="360" alt="Human Book on a Kobo: Explain on a character, a spoiler-free answer, then a question about a passage.">
 
 Read your [Human Book](https://humanbookproject.com) library in KOReader, in step with your phone and the web.
 
@@ -47,16 +47,9 @@ If you have customized KOReader's tabs with `filemanager_menu_order.lua` or `rea
 
 You can also put Human Book on a gesture (**Settings › Taps and gestures › Gesture manager**) or in a quick-menu plugin such as SimpleUI or Neo QuickSettings. Choose the action **Human Book**, which opens this menu, or **Human Book: Library** or **Human Book: Sync**.
 
-Up to 0.9.6, Human Book isn't in Tools, so customized tabs show an empty row instead and **Check for updates** can't be reached. Reinstall to update: use the App Store plugin, or unzip the [latest release](https://github.com/humanbookproject/humanbook.koplugin/releases/latest) into `.adds/koreader/plugins/`, replacing the old folder. You stay signed in.
+### I can't check for updates
 
-## What it sends
-
-To `api.humanbookproject.com` and `auth.humanbookproject.com`:
-
-- your reading position and device name
-- highlights, notes and bookmarks
-- the passage and question when you use Explain or Chat
-- books you add, and feedback you send
+**Check for updates** is in **H › Settings**, or **Tools › Human Book › Settings**. If you can't reach it, reinstall: update with the App Store plugin, or unzip the [latest release](https://github.com/humanbookproject/humanbook.koplugin/releases/latest) into `.adds/koreader/plugins/`, replacing the old folder. You stay signed in.
 
 ## Tested on
 
