@@ -21,9 +21,31 @@ Read your [Human Book](https://humanbookproject.com) library in KOReader, in ste
 1. Install [KOReader](https://github.com/koreader/koreader/wiki/Installation-on-Kobo-devices).
 2. Install the plugin with the [App Store](https://github.com/omer-faruq/appstore.koplugin) plugin, or unzip the [latest release](https://github.com/humanbookproject/humanbook.koplugin/releases/latest) into `.adds/koreader/plugins/`.
 3. Restart KOReader.
-4. Tap **H > Sign in** and scan the code with your phone.
+4. Tap **H > Sign in** and scan the code with your phone. No H? See [I can't see the H](#i-cant-see-the-h).
 
 A coding agent such as Claude Code can follow these steps for you.
+
+## FAQ
+
+### I can't see the H
+
+Tap the top of the screen to open KOReader's menu. The **H** is the first tab. Human Book is also at the end of **Tools** (the wrench), often on its second page.
+
+| The H tab | Tools › Human Book |
+| --- | --- |
+| <img src=".github/readme/h-tab.png" width="316" alt="KOReader's menu with the H tab first in the row of tabs."> | <img src=".github/readme/tools-human-book.png" width="316" alt="The second page of KOReader's Tools tab, with Human Book last."> |
+
+If you have customized KOReader's tabs with `filemanager_menu_order.lua` or `reader_menu_order.lua` in `.adds/koreader/settings/`, the H isn't shown: use **Tools › Human Book**. To bring the H back, add `"humanbook_tab"` to `KOMenu:menu_buttons` in those files, where you want it, and restart KOReader:
+
+```lua
+["KOMenu:menu_buttons"] = {
+    "humanbook_tab",
+    "filemanager_settings",
+    -- the rest of your tabs
+},
+```
+
+Up to 0.9.6, Human Book isn't in Tools, so customized tabs show an empty row instead and **Check for updates** can't be reached. Reinstall to update: use the App Store plugin, or unzip the [latest release](https://github.com/humanbookproject/humanbook.koplugin/releases/latest) into `.adds/koreader/plugins/`, replacing the old folder. You stay signed in.
 
 ## What it sends
 
