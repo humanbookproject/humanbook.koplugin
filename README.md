@@ -21,13 +21,13 @@ Read your [Human Book](https://humanbookproject.com) library in KOReader, in ste
 1. Install [KOReader](https://github.com/koreader/koreader/wiki/Installation-on-Kobo-devices).
 2. Install the plugin with the [App Store](https://github.com/omer-faruq/appstore.koplugin) plugin, or unzip the [latest release](https://github.com/humanbookproject/humanbook.koplugin/releases/latest) into `.adds/koreader/plugins/`.
 3. Restart KOReader.
-4. Tap **H > Sign in** and scan the code with your phone. No H? See [I can't see the H](#i-cant-see-the-h).
+4. Tap **H > Sign in** and scan the code with your phone. No H? See [Menu not visible](#menu-not-visible).
 
 A coding agent such as Claude Code can follow these steps for you.
 
 ## FAQ
 
-### I can't see the H
+### Menu not visible
 
 Tap the top of the screen to open KOReader's menu. The **H** is the first tab. Human Book is also at the end of **Tools** (the wrench), often on its second page.
 
