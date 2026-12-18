@@ -6,10 +6,12 @@ chat with them.
 ]]
 
 local ButtonDialog = require("ui/widget/buttondialog")
+local CenterContainer = require("ui/widget/container/centercontainer")
 local CheckButton = require("ui/widget/checkbutton")
 local ConfirmBox = require("ui/widget/confirmbox")
 local DataStorage = require("datastorage")
 local Device = require("device")
+local Dispatcher = require("dispatcher")
 local Font = require("ui/font")
 local IconButton = require("ui/widget/iconbutton")
 local FrameContainer = require("ui/widget/container/framecontainer")
@@ -46,6 +48,7 @@ local Covers = require("humanbook/covers")
 local Diagnostics = require("humanbook/diagnostics")
 local Feedback = require("humanbook/feedback")
 local HumanBookMenu = require("humanbook/menu")
+local MenuSorter = require("ui/menusorter")
 local LibraryView = require("humanbook/library_view")
 local LoginDialog = require("humanbook/login_dialog")
 local OAuthHTTP = require("humanbook/oauth_http")
@@ -134,6 +137,7 @@ function HumanBook:init()
         version = Version.version, build = Version.build, commit = Version.commit,
     })
     self:traceNetwork("startup")
+    self:onDispatcherRegisterActions()
     self.ui.menu:registerToMainMenu(self)
     if self.ui.highlight then
         -- First in the selection popup. A book not in the library is offered
@@ -347,13 +351,13 @@ end
 
 --- KOReader sorts its menu once per screen and a second sort breaks the
 -- reader's, so the one item changes in place between Sign in and Account.
-function HumanBook:refreshMenu()
-    local item = self.account_item
-    if not item then return end
-    if self:signedIn() then
-        item.text, item.callback, item.sub_item_table = _("Account"), nil, self:accountMenuItems()
-    else
-        item.text, item.callback, item.sub_item_table = _("Sign in"), function() self:signIn() end, nil
+function HumanBook:refreshMenu(account_items)
+    for _i, item in ipairs(account_items or self.account_items or {}) do
+        if self:signedIn() then
+            item.text, item.callback, item.sub_item_table = _("Account"), nil, self:accountMenuItems()
+        else
+            item.text, item.callback, item.sub_item_table = _("Sign in"), function() self:signIn() end, nil
+        end
     end
 end
 
@@ -618,7 +622,9 @@ function HumanBook:notify(text)
     UIManager:show(InfoMessage:new{ text = text })
 end
 
-function HumanBook:addToMainMenu(menu_items)
+--- The items in the H tab and under Tools > Human Book, as `{ id, item }`.
+-- Each menu gets its own tables, since KOReader marks the items it sorts.
+function HumanBook:menuEntries(account_items)
     local items = {}
     -- Greyed out rather than hidden: the menu is sorted once per screen.
     items[#items + 1] = { "humanbook_library", {
@@ -626,7 +632,7 @@ function HumanBook:addToMainMenu(menu_items)
         enabled_func = function() return self:signedIn() end,
         callback = function() self:showLibrary() end,
     } }
-    -- Chat is about the open book, so only the reader's tab has it.
+    -- Chat is about the open book, so only the reader's menu has it.
     if self.ui.document then
         items[#items + 1] = { "humanbook_ask", {
             text = _("Chat"),
@@ -639,9 +645,9 @@ function HumanBook:addToMainMenu(menu_items)
         callback = function() self:sync() end,
         separator = true,
     } }
-    self.account_item = {}
-    self:refreshMenu()
-    items[#items + 1] = { "humanbook_account", self.account_item }
+    local account = {}
+    account_items[#account_items + 1] = account
+    items[#items + 1] = { "humanbook_account", account }
     items[#items + 1] = { "humanbook_settings", {
         text = _("Settings"),
         sub_item_table = self:settingsMenuItems(),
@@ -650,18 +656,29 @@ function HumanBook:addToMainMenu(menu_items)
         text = _("Send feedback"),
         callback = function() self:showFeedback() end,
     } }
-    if TAB_INSTALLED then
+    return items
+end
+
+function HumanBook:addToMainMenu(menu_items)
+    self.account_items = {}
+    -- Always under Tools, so a reader whose menus are customized, or who has
+    -- not spotted the H, can still find it.
+    local sub_items = {}
+    for _, entry in ipairs(self:menuEntries(self.account_items)) do sub_items[#sub_items + 1] = entry[2] end
+    menu_items.humanbook = {
+        text = _("Human Book"),
+        sorting_hint = "tools",
+        sub_item_table = sub_items,
+    }
+    -- Only offer the tab when KOReader will draw it: one left out of a
+    -- customized tab row would show as a blank row in the first tab.
+    local name = self.ui.document and "reader" or "filemanager"
+    local order = require("ui/elements/" .. name .. "_menu_order")
+    if TAB_INSTALLED and HumanBookMenu.tabShown(order, MenuSorter:readMSSettings(name), HumanBookMenu.TAB) then
         menu_items[HumanBookMenu.TAB] = { icon = TAB_ICON }
-        for _, entry in ipairs(items) do menu_items[entry[1]] = entry[2] end
-    else
-        local sub_items = {}
-        for _, entry in ipairs(items) do sub_items[#sub_items + 1] = entry[2] end
-        menu_items.humanbook = {
-            text = _("Human Book"),
-            sorting_hint = "tools",
-            sub_item_table = sub_items,
-        }
+        for _, entry in ipairs(self:menuEntries(self.account_items)) do menu_items[entry[1]] = entry[2] end
     end
+    self:refreshMenu()
 end
 
 function HumanBook:settingsMenuItems()
@@ -2356,9 +2373,49 @@ function HumanBook:dismissOffer(offer)
     self:flushSettings()
 end
 
--- Keep the library reachable from a gesture or the dispatcher in later phases.
+-- Actions for gestures and for quick-menu plugins such as SimpleUI and Neo
+-- QuickSettings, which offer KOReader's actions as shortcuts: a reader whose
+-- menus are rearranged can still put Human Book wherever they like.
+function HumanBook:onDispatcherRegisterActions()
+    Dispatcher:registerAction("humanbook_menu", {
+        category = "none", event = "HumanBookShowMenu", title = _("Human Book"), general = true,
+    })
+    Dispatcher:registerAction("humanbook_library", {
+        category = "none", event = "HumanBookShowLibrary", title = _("Human Book: Library"), general = true,
+    })
+    Dispatcher:registerAction("humanbook_sync", {
+        category = "none", event = "HumanBookSync", title = _("Human Book: Sync"), general = true,
+    })
+end
+
+--- The H tab's items as a menu of their own, for the Human Book action.
+function HumanBook:onHumanBookShowMenu()
+    local account_items = {}
+    local items = { icon = TAB_ICON }
+    for _, entry in ipairs(self:menuEntries(account_items)) do items[#items + 1] = entry[2] end
+    self:refreshMenu(account_items)
+    local container = CenterContainer:new{
+        covers_header = true,
+        ignore = "height",
+        dimen = Device.screen:getSize(),
+    }
+    container[1] = require("ui/widget/touchmenu"):new{
+        width = Device.screen:getWidth(),
+        tab_item_table = { items },
+        show_parent = container,
+        close_callback = function() UIManager:close(container) end,
+    }
+    UIManager:show(container)
+    return true
+end
+
 function HumanBook:onHumanBookShowLibrary()
     self:showLibrary()
+    return true
+end
+
+function HumanBook:onHumanBookSync()
+    self:sync()
     return true
 end
 

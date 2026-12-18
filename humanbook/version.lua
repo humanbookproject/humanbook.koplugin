@@ -1,7 +1,7 @@
 return {
     channel = "production",
-    version = "0.9.6",
-    build = 817,
-    commit = "9558878",
-    built = "2026-12-15",
+    version = "0.9.7",
+    build = 821,
+    commit = "78411c3",
+    built = "2026-12-18",
 }

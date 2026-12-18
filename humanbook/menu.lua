@@ -4,8 +4,8 @@ Human Book's own tab in KOReader's menu, first in the row of tab icons.
 KOReader has no plugin API for tabs: the tab row and each tab's items come
 from its menu order tables (ui/elements/reader_menu_order and
 filemanager_menu_order), so the plugin adds its tab to them. When a KOReader
-release changes their shape, installTab says so and the plugin falls back to
-a Human Book item under Tools.
+release changes their shape, installTab says so. Human Book is also always
+under Tools, so it can be found when a reader has customized the tab row.
 ]]
 
 local Menu = {}
@@ -24,6 +24,22 @@ function Menu.installTab(order, tab, ids)
     table.insert(buttons, 1, tab)
     order[tab] = ids
     return true
+end
+
+--- Whether `tab` is in the tab row KOReader will draw. A reader's own
+-- settings/<menu>_menu_order.lua replaces the whole row, so a tab added to
+-- the default row is dropped, and an item with no text in its place would
+-- show as a blank row. `user_order` is that file, as MenuSorter reads it.
+function Menu.tabShown(order, user_order, tab)
+    local buttons = type(user_order) == "table" and user_order["KOMenu:menu_buttons"]
+    if type(buttons) ~= "table" then
+        buttons = type(order) == "table" and order["KOMenu:menu_buttons"]
+    end
+    if type(buttons) ~= "table" then return false end
+    for _, id in ipairs(buttons) do
+        if id == tab then return true end
+    end
+    return false
 end
 
 --- The name to give KOReader's icon lookup for an icon in the plugin's icons
