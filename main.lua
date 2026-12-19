@@ -262,7 +262,6 @@ end
 -- alter the reconnect decision. Flush/check logs record their actual offline
 -- branch separately. Both the in-memory and saved restore flags matter.
 function HumanBook:traceNetwork(event)
-    if not Diagnostics.enabled() then return end
     local tracking = self.tracking
     Diagnostics.log(event, {
         wifi_on_cached = NetworkMgr.is_wifi_on, connected_cached = NetworkMgr.is_connected,
@@ -281,9 +280,20 @@ function HumanBook:traceNetwork(event)
     })
 end
 
+-- KOReader's runWhenOnline decides "online" with a DNS lookup that blocks the
+-- page and has no timeout (koreader/koreader#16328). When Wi-Fi is connected
+-- but that lookup fails, it asks to turn Wi-Fi on and drops the callback, so
+-- the reader waits, says yes, and nothing happens. A connected Wi-Fi is
+-- enough to try: the request itself has a timeout and says what went wrong.
+function HumanBook:whenConnected(callback)
+    local connected = NetworkMgr:isConnected() and true or false
+    Diagnostics.log("network_check", { connected = connected, wifi_on = NetworkMgr:isWifiOn() and true or false })
+    NetworkMgr:runWhenConnected(callback)
+end
+
 function HumanBook:withNetwork(callback)
     self:traceNetwork("network_requested")
-    NetworkMgr:runWhenOnline(function()
+    self:whenConnected(function()
         self:traceNetwork("network_ready")
         self.auth:withToken(function(_, err)
             if self.suspended then
@@ -309,7 +319,7 @@ function HumanBook:closeLogin()
 end
 
 function HumanBook:signIn()
-    NetworkMgr:runWhenOnline(function()
+    self:whenConnected(function()
         self.auth:start(function(state, detail)
             self:closeLogin()
             if state == "starting" or state == "waiting" then
@@ -818,7 +828,7 @@ function HumanBook:captureScreenshot()
 end
 
 function HumanBook:sendFeedback(signed_in)
-    NetworkMgr:runWhenOnline(function()
+    self:whenConnected(function()
         self:withAccessToken(function(token, err)
             -- A lapsed sign-in must not lose the message; it is kept to send again.
             if err then
@@ -988,7 +998,7 @@ end
 function HumanBook:sendQuestion(conversation, question, label, choice)
     local first = #conversation.messages == 0
     local message = Chat.userMessage(question, first and conversation.passage or nil, choice)
-    NetworkMgr:runWhenOnline(function()
+    self:whenConnected(function()
         local cancel
         local progress = InfoMessage:new{
             text = _("Asking Human Book…"),
@@ -1174,7 +1184,7 @@ function HumanBook:sendRating(conversation, turn, rating, note, screenshot, done
         messages = conversation.messages,
         screenshot = screenshot,
     }
-    NetworkMgr:runWhenOnline(function()
+    self:whenConnected(function()
         self:apiRequest("POST", "/chat/feedback", body, function(status, _data, err)
             if status ~= 204 then
                 logger.warn("Human Book: rating not sent:", status, err)
@@ -1211,7 +1221,7 @@ function HumanBook:checkForUpdates()
         self:notify(_("This copy of Human Book is a development build, so it does not update itself."))
         return
     end
-    NetworkMgr:runWhenOnline(function()
+    self:whenConnected(function()
         self:withAccessToken(function(token, token_err)
             if token_err then
                 self:notify(T(_("Could not check for updates: %1"), token_err))
@@ -1374,14 +1384,20 @@ function HumanBook:showLibrary()
         if NetworkMgr:isConnected() then self:refreshLibrary() end
         return
     end
+    -- In the background, so a network that can't resolve names leaves the
+    -- page usable while the request gives up.
     self:withNetwork(function()
-        local entries, err = self:api():getLibrary()
-        if not entries then
-            self:notify(T(_("Could not load library: %1"), err))
-            return
-        end
-        self:saveLibrary(entries)
-        self:openLibraryMenu(self.settings:readSetting("library"))
+        local loading = InfoMessage:new{ text = _("Loading library…") }
+        UIManager:show(loading)
+        self:apiRequest("GET", "/library", nil, function(status, data)
+            UIManager:close(loading)
+            if status ~= 200 or type(data) ~= "table" then
+                self:notify(_("Could not load the library. Check Wi-Fi and try again."))
+                return
+            end
+            self:saveLibrary(data)
+            self:openLibraryMenu(self.settings:readSetting("library"))
+        end)
     end)
 end
 
@@ -1844,7 +1860,7 @@ function HumanBook:cacheStructure(book)
     return book.bookStructure
 end
 
---- Blocking: for menu actions that already run after runWhenOnline.
+--- Blocking: for menu actions that already run after whenConnected.
 function HumanBook:structureFor(book_id)
     local cached = self:cachedStructure(book_id)
     if cached then return cached end

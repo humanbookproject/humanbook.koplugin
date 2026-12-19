@@ -2,7 +2,7 @@
 Minimal HTTP client for the Human Book API.
 
 Calls block the UI, so callers keep them short and run them after
-NetworkMgr:runWhenOnline. Streaming chat will move into a subprocess later.
+HumanBook:whenConnected. Streaming chat will move into a subprocess later.
 ]]
 
 local JSON = require("json")

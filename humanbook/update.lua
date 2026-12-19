@@ -120,7 +120,7 @@ function Update.safeEntry(path)
 end
 
 --- Blocking: fetch `url` into memory, signed in with `token` if given.
--- Callers run it after runWhenOnline.
+-- Callers run it once Wi-Fi is connected.
 function Update.fetch(url, token)
     local http = require("socket.http")
     local socket = require("socket")

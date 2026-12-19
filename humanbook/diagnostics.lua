@@ -1,20 +1,14 @@
--- Dev builds write selected diagnostics at INFO so KOReader captures them in
--- crash.log without enabling global debug dumps. Never pass credentials,
--- request/response bodies, or whole settings/network tables to this module.
+-- Selected diagnostics go to crash.log at INFO, in every build, so a reader
+-- whose network misbehaves can send us the log without turning on KOReader's
+-- debug dumps. Never pass credentials, request/response bodies, or whole
+-- settings/network tables to this module.
 local logger = require("logger")
-local Version = require("humanbook/version")
 
 local Diagnostics = {}
 local request_id = 0
 
-function Diagnostics.enabled()
-    return Version.channel == "dev"
-end
-
 function Diagnostics.log(event, fields)
-    if Diagnostics.enabled() then
-        logger.info("Human Book diagnostics:", event, fields)
-    end
+    logger.info("Human Book diagnostics:", event, fields)
 end
 
 -- Errors may come from authentication or a server. Record a known transport
@@ -24,6 +18,9 @@ local ERRORS = {
     transport_error = true, timeout = true, closed = true,
     ["connection refused"] = true, ["host not found"] = true,
     ["network is unreachable"] = true, ["certificate verify failed"] = true,
+    -- A resolver that can't be reached: Kobo's wording, then macOS's.
+    ["host or service not provided, or not known"] = true,
+    ["nodename nor servname provided, or not known"] = true,
 }
 
 function Diagnostics.errorKind(err)
@@ -32,7 +29,6 @@ function Diagnostics.errorKind(err)
 end
 
 function Diagnostics.beginRequest(method, path)
-    if not Diagnostics.enabled() then return nil end
     request_id = request_id + 1
     local request = { id = request_id, started = os.time() }
     Diagnostics.log("request_started", { request_id = request.id, method = method, path = path })

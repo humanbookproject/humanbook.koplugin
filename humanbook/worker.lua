@@ -13,21 +13,33 @@ local Worker = {}
 -- error code ("worker_start_failed", "request_timeout").
 -- @treturn function cancel
 function Worker.run(script, input, timeout, callback)
-    -- Exec immediately: macOS DNS APIs cannot safely run in a fork of the
-    -- multi-threaded SDL process.
-    local pid, fd, input_fd = ffiutil.runInSubProcess(function(_, write_fd, read_fd)
-        local C = ffi.C
-        if C.dup2(read_fd, 0) < 0 or C.dup2(write_fd, 1) < 0 then C._exit(1) end
-        C.close(read_fd)
-        C.close(write_fd)
-        C.execl("./luajit", "./luajit", script, ffi.cast("char *", nil))
-        C._exit(1)
-    end, "bidi")
-    if not pid then
+    -- The request goes in over a pipe of our own, not runInSubProcess's "bidi"
+    -- one: other plugins wrap runInSubProcess, and Storefront's Memory
+    -- Conductor returns only its first two values, losing the write end.
+    local C = ffi.C
+    local stdin = ffi.new("int[2]", { -1, -1 })
+    if C.pipe(stdin) ~= 0 then
         callback(nil, "worker_start_failed")
         return function() end
     end
-    ffiutil.writeToFD(input_fd, input, true)
+    local stdin_read, stdin_write = stdin[0], stdin[1]
+    -- Exec immediately: macOS DNS APIs cannot safely run in a fork of the
+    -- multi-threaded SDL process.
+    local pid, fd = ffiutil.runInSubProcess(function(_, write_fd)
+        C.close(stdin_write)
+        if C.dup2(stdin_read, 0) < 0 or C.dup2(write_fd, 1) < 0 then C._exit(1) end
+        C.close(stdin_read)
+        C.close(write_fd)
+        C.execl("./luajit", "./luajit", script, ffi.cast("char *", nil))
+        C._exit(1)
+    end, true)
+    C.close(stdin_read)
+    if not pid then
+        C.close(stdin_write)
+        callback(nil, "worker_start_failed")
+        return function() end
+    end
+    ffiutil.writeToFD(stdin_write, input, true)
     local stopped = false
     local deadline = socket.gettime() + timeout
     local collect
