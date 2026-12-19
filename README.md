@@ -1,20 +1,56 @@
 # Human Book for KOReader
 
-<img src=".github/readme/hero.gif" width="360" alt="Human Book on a Kobo: Explain on a character, a spoiler-free answer, then a question about a passage.">
-
 Read your [Human Book](https://humanbookproject.com) library in KOReader, in step with your phone and the web.
+
+<img src=".github/readme/hero.webp" width="100%" alt="Human Book on a Kobo in three steps: Explain on a character, a spoiler-free answer to a follow-up, then a question about a passage.">
+
+## Quickstart
+
+Paste this into your coding agent, with the Kobo plugged in:
+
+```
+Install humanbookproject/humanbook.koplugin on my Kobo
+```
+
+Or follow the steps yourself, see [Install](#install). Then tap **H › Sign in** and scan the code with your phone.
 
 ## Features
 
-- Your library, downloaded to the Kobo.
+### Library
 
-  <img src=".github/readme/library.png" width="300" alt="The Human Book library on a Kobo, as a grid of covers.">
+<img src=".github/readme/library.png" align="left" width="33%" alt="The Human Book library on a Kobo, as a grid of covers.">
 
-- Your place, highlights, notes and bookmarks, synced with the web and your phone.
+**H › Library** shows your Human Book library. Tap a book to download it to the Kobo and open it.
 
-  <img src=".github/readme/continue.png" width="420" alt="Continue from 62%? iPhone, just now. Stay here or Go there.">
+Show it as a grid of covers or a list in **H › Settings › Library view**.
 
-- Explain and Chat, without spoilers past where you have read.
+<br clear="left">
+
+### Sync
+
+<img src=".github/readme/sync.png" align="left" width="33%" alt="A page of War and Peace with the prompt: Continue from 62%? iPhone, just now. Stay here or Go there.">
+
+Your place, highlights, notes and bookmarks sync with the web and your phone.
+
+If you have read on another device since, the Kobo offers to take you to that place. **H › Sync** syncs straight away.
+
+<br clear="left">
+
+### Explain and Chat
+
+<img src=".github/readme/explain.png" align="left" width="33%" alt="A chat answering what happens to Prince Vasili later, without going past the reader's page, and offering to include spoilers.">
+
+Select a word or passage and tap **Explain** or **Chat**. **H › Chat** asks about the book as a whole.
+
+Answers stop at your page. If a question needs more, Human Book asks before it includes spoilers.
+
+<br clear="left">
+
+### Other bits and pieces
+
+- Chat on a book that isn't in your library offers to add it. EPUB, PDF, Word, HTML and Markdown work.
+- Thumbs up or down on an answer sends feedback with the chat, as does **H › Send feedback**.
+- Human Book can turn Wi-Fi back on when the Kobo wakes, so your phone knows where you got to.
 
 ## Install
 
@@ -22,8 +58,6 @@ Read your [Human Book](https://humanbookproject.com) library in KOReader, in ste
 2. Install the plugin with the [App Store](https://github.com/omer-faruq/appstore.koplugin) or [Storefront](https://github.com/ultimatejimmy/storefront.koplugin) plugin, or unzip the [latest release](https://github.com/humanbookproject/humanbook.koplugin/releases/latest) into `.adds/koreader/plugins/`.
 3. Restart KOReader.
 4. Tap **H > Sign in** and scan the code with your phone. No H? See [Menu not visible](#menu-not-visible).
-
-A coding agent such as Claude Code can follow these steps for you.
 
 ## FAQ
 
