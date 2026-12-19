@@ -19,7 +19,7 @@ Read your [Human Book](https://humanbookproject.com) library in KOReader, in ste
 ## Install
 
 1. Install [KOReader](https://github.com/koreader/koreader/wiki/Installation-on-Kobo-devices).
-2. Install the plugin with the [App Store](https://github.com/omer-faruq/appstore.koplugin) plugin, or unzip the [latest release](https://github.com/humanbookproject/humanbook.koplugin/releases/latest) into `.adds/koreader/plugins/`.
+2. Install the plugin with the [App Store](https://github.com/omer-faruq/appstore.koplugin) or [Storefront](https://github.com/ultimatejimmy/storefront.koplugin) plugin, or unzip the [latest release](https://github.com/humanbookproject/humanbook.koplugin/releases/latest) into `.adds/koreader/plugins/`.
 3. Restart KOReader.
 4. Tap **H > Sign in** and scan the code with your phone. No H? See [Menu not visible](#menu-not-visible).
 
@@ -49,12 +49,12 @@ You can also put Human Book on a gesture (**Settings › Taps and gestures › G
 
 ### I can't check for updates
 
-**Check for updates** is in **H › Settings**, or **Tools › Human Book › Settings**. If you can't reach it, reinstall: update with the App Store plugin, or unzip the [latest release](https://github.com/humanbookproject/humanbook.koplugin/releases/latest) into `.adds/koreader/plugins/`, replacing the old folder. You stay signed in.
+**Check for updates** is in **H › Settings**, or **Tools › Human Book › Settings**. If you can't reach it, reinstall: update with the App Store or Storefront plugin, or unzip the [latest release](https://github.com/humanbookproject/humanbook.koplugin/releases/latest) into `.adds/koreader/plugins/`, replacing the old folder. You stay signed in.
 
 ## Tested on
 
-Kobo Clara Colour, Kobo software 4.45, KOReader v2026.07.1.
+Kobo Clara Colour, Kobo software 4.46, KOReader v2026.07.1.
 
-Found a problem? Open an issue.
+Found a problem? Open an issue and attach `.adds/koreader/crash.log` from the Kobo. Human Book writes what it was doing there, without your sign-in or your books' text.
 
 Licensed under the GNU General Public License v3.0.
