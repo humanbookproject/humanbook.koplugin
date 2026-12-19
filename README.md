@@ -12,7 +12,7 @@ Paste this into your coding agent, with the Kobo plugged in:
 Install humanbookproject/humanbook.koplugin on my Kobo
 ```
 
-Or follow the steps yourself, see [Install](#install). Then tap **H › Sign in** and scan the code with your phone.
+Or follow the steps yourself, see [Install](#install). Then tap **H › Sign in** and scan the code with your phone's camera.
 
 ## Features
 
@@ -20,7 +20,9 @@ Or follow the steps yourself, see [Install](#install). Then tap **H › Sign in*
 
 <img src=".github/readme/library.png" align="left" width="33%" alt="The Human Book library on a Kobo, as a grid of covers.">
 
-**H › Library** shows your Human Book library. Tap a book to download it to the Kobo and open it.
+**H › Library** shows your Human Book library. Tap a book to download it to the Kobo and open it. Downloaded books are in the **Human Book** folder.
+
+Books in your Human Book library support Chat and Explain and work across devices. To add a book that's already on your Kobo, open it and tap **H › Add to library**.
 
 Show it as a grid of covers or a list in **H › Settings › Library view**.
 
@@ -57,7 +59,7 @@ Answers stop at your page. If a question needs more, Human Book asks before it i
 1. Install [KOReader](https://github.com/koreader/koreader/wiki/Installation-on-Kobo-devices).
 2. Install the plugin with the [App Store](https://github.com/omer-faruq/appstore.koplugin) or [Storefront](https://github.com/ultimatejimmy/storefront.koplugin) plugin, or unzip the [latest release](https://github.com/humanbookproject/humanbook.koplugin/releases/latest) into `.adds/koreader/plugins/`.
 3. Restart KOReader.
-4. Tap **H > Sign in** and scan the code with your phone. No H? See [Menu not visible](#menu-not-visible).
+4. Tap **H > Sign in** and scan the code with your phone's camera. No H? See [Menu not visible](#menu-not-visible).
 
 ## FAQ
 
