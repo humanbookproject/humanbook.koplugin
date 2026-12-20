@@ -50,11 +50,11 @@ Answers stop at your page. If a question needs more, Human Book asks before it i
 
 ### Your home screen
 
-<img src=".github/readme/simpleui.png" align="left" width="33%" alt="SimpleUI's home screen on a Kobo, with a Human Book button on its navigation bar.">
+<img src=".github/readme/simpleui.png" align="left" width="33%" alt="SimpleUI's home screen on a Kobo, with a Human Book button, an H, on its navigation bar.">
 
-With [SimpleUI](https://github.com/doctorhetfield-cmd/simpleui.koplugin), Human Book can sit on your home screen's navigation bar.
+With [SimpleUI](https://github.com/doctorhetfield-cmd/simpleui.koplugin), Human Book can sit on your home screen's navigation bar, with its own H icon.
 
-In **Simple UI › Settings › Quick Actions › Custom Quick Actions**, tap **Create Quick Action** and choose **System Actions › Human Book**. Then add it in **Simple UI › Settings › Navigation Bar › Tabs**.
+See [Human Book with SimpleUI](docs/simpleui.md) for the steps.
 
 <br clear="left">
 
