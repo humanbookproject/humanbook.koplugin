@@ -83,6 +83,8 @@ If you have customized KOReader's tabs with `filemanager_menu_order.lua` or `rea
 
 You can also put Human Book on a gesture (**Settings › Taps and gestures › Gesture manager**) or in a quick-menu plugin such as SimpleUI or Neo QuickSettings. Choose the action **Human Book**, which opens this menu, or **Human Book: Library** or **Human Book: Sync**.
 
+With SimpleUI: open **Simple UI › Settings › Quick Actions › Custom Quick Actions**, tap **Create Quick Action**, then choose **System Actions › Human Book**. Place it on your home screen or navigation bar like any other quick action.
+
 ### I can't check for updates
 
 **Check for updates** is in **H › Settings**, or **Tools › Human Book › Settings**. If you can't reach it, reinstall: update with the App Store or Storefront plugin, or unzip the [latest release](https://github.com/humanbookproject/humanbook.koplugin/releases/latest) into `.adds/koreader/plugins/`, replacing the old folder. You stay signed in.
