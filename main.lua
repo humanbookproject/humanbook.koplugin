@@ -5,6 +5,7 @@ chat with them.
 @module koplugin.HumanBook
 ]]
 
+local BD = require("ui/bidi")
 local ButtonDialog = require("ui/widget/buttondialog")
 local CenterContainer = require("ui/widget/container/centercontainer")
 local CheckButton = require("ui/widget/checkbutton")
@@ -48,6 +49,7 @@ local Covers = require("humanbook/covers")
 local Diagnostics = require("humanbook/diagnostics")
 local Feedback = require("humanbook/feedback")
 local HumanBookMenu = require("humanbook/menu")
+local BooksDir = require("humanbook/books_dir")
 local MenuSorter = require("ui/menusorter")
 local LibraryView = require("humanbook/library_view")
 local LoginDialog = require("humanbook/login_dialog")
@@ -218,13 +220,6 @@ end
 function HumanBook:apiBaseUrl()
     local server = self.settings:readSetting("server", "production")
     return Api.SERVERS[server] or Api.SERVERS.production
-end
-
-function HumanBook:api()
-    return Api:new{
-        base_url = self:apiBaseUrl(),
-        token = self.auth.tokens and self.auth.tokens.access_token or self.settings:readSetting("token"),
-    }
 end
 
 --- Signed in, or holding a developer token, or signed in before and needing
@@ -517,7 +512,12 @@ function HumanBook:onCloseWidget()
 end
 
 function HumanBook:booksDir()
-    local dir = filemanagerutil.getHomeFolder() .. "/Human Book"
+    local dir = self.settings:readSetting("books_dir")
+    if not dir then
+        dir = BooksDir.initial(filemanagerutil.getHomeFolder(), self.settings:readSetting("books"))
+        self.settings:saveSetting("books_dir", dir)
+        self:flushSettings()
+    end
     util.makePath(dir)
     return dir
 end
@@ -563,55 +563,56 @@ function HumanBook:offerToAdd(asked)
     local props = self.ui.document:getProps()
     local title = props and props.title or Upload.filename(path)
     self:withNetwork(function()
-        local entries, err = self:api():getLibrary()
-        if not entries then
-            self:notify(T(_("Could not load library: %1"), err))
-            return
-        end
-        local uploads = self.settings:readSetting("uploads", {})
-        local existing
-        for _, entry in ipairs(entries) do
-            if entry.book and entry.book.id == uploads[path] then existing = entry end
-        end
-        if existing and existing.book.status == "error" then
-            uploads[path] = nil
-            self.settings:saveSetting("uploads", uploads)
-            self:notify(T(_("Human Book could not read this book: %1"), existing.book.errorMessage or _("unknown error")))
-            return
-        elseif existing and existing.book.status ~= "ready" then
-            self:notify(_("Human Book is still reading this book. Try again in a few minutes."))
-            return
-        end
-        existing = existing or Upload.findByTitle(entries, title)
-        if existing then
+        self:apiRequest("GET", "/library", nil, function(status, entries, err)
+            if status ~= 200 or type(entries) ~= "table" then
+                self:notify(T(_("Could not load library: %1"), err or ("HTTP " .. tostring(status))))
+                return
+            end
+            local uploads = self.settings:readSetting("uploads", {})
+            local existing
+            for _, entry in ipairs(entries) do
+                if entry.book and entry.book.id == uploads[path] then existing = entry end
+            end
+            if existing and existing.book.status == "error" then
+                uploads[path] = nil
+                self.settings:saveSetting("uploads", uploads)
+                self:notify(T(_("Human Book could not read this book: %1"), existing.book.errorMessage or _("unknown error")))
+                return
+            elseif existing and existing.book.status ~= "ready" then
+                self:notify(_("Human Book is still reading this book. Try again in a few minutes."))
+                return
+            end
+            existing = existing or Upload.findByTitle(entries, title)
+            if existing then
+                UIManager:show(ConfirmBox:new{
+                    text = T(_('There is a copy of "%1" in your Human Book library, if you open that one you will be able to chat and use all Human Book features, open it now?'), existing.book.title),
+                    ok_text = _("Open"),
+                    ok_callback = function() self:withNetwork(function() self:openEntry(existing) end) end,
+                })
+                return
+            end
+            local content_type, ext = Upload.typeFor(path)
+            if not content_type then
+                self:notify(T(_("Human Book can add EPUB, PDF, Word, HTML and Markdown books. This one is a %1 file."),
+                    ext and ext:upper() or _("different")))
+                return
+            end
+            local size = lfs.attributes(path, "size") or 0
+            if size > Upload.MAX_BYTES then
+                self:notify(T(_("Books up to %1 MB can be added from the Kobo. This one is %2 MB."),
+                    Upload.MAX_BYTES / 1048576, string.format("%.1f", size / 1048576)))
+                return
+            end
+            if asked then
+                self:uploadOpenBook(path, title, content_type)
+                return
+            end
             UIManager:show(ConfirmBox:new{
-                text = T(_('There is a copy of "%1" in your Human Book library, if you open that one you will be able to chat and use all Human Book features, open it now?'), existing.book.title),
-                ok_text = _("Open"),
-                ok_callback = function() self:withNetwork(function() self:openEntry(existing) end) end,
+                text = T(_('"%1" is a regular book on your Kobo. You need to add it to your Human Book library to be able to chat with it. Add it now?'), title),
+                ok_text = _("Add"),
+                ok_callback = function() self:uploadOpenBook(path, title, content_type) end,
             })
-            return
-        end
-        local content_type, ext = Upload.typeFor(path)
-        if not content_type then
-            self:notify(T(_("Human Book can add EPUB, PDF, Word, HTML and Markdown books. This one is a %1 file."),
-                ext and ext:upper() or _("different")))
-            return
-        end
-        local size = lfs.attributes(path, "size") or 0
-        if size > Upload.MAX_BYTES then
-            self:notify(T(_("Books up to %1 MB can be added from the Kobo. This one is %2 MB."),
-                Upload.MAX_BYTES / 1048576, string.format("%.1f", size / 1048576)))
-            return
-        end
-        if asked then
-            self:uploadOpenBook(path, title, content_type)
-            return
-        end
-        UIManager:show(ConfirmBox:new{
-            text = T(_('"%1" is a regular book on your Kobo. You need to add it to your Human Book library to be able to chat with it. Add it now?'), title),
-            ok_text = _("Add"),
-            ok_callback = function() self:uploadOpenBook(path, title, content_type) end,
-        })
+        end)
     end)
 end
 
@@ -619,25 +620,30 @@ function HumanBook:uploadOpenBook(path, title, content_type)
     self:withNetwork(function()
         local progress = InfoMessage:new{ text = T(_("Adding “%1” to Human Book…"), title) }
         UIManager:show(progress)
-        UIManager:forceRePaint()
-        local book, err, status = self:api():uploadBook(path, content_type)
-        UIManager:close(progress)
-        if not book then
-            if status == 429 then
-                self:notify(err)
-            else
-                self:notify(status == 413
-                    and T(_("Books up to %1 MB can be added from the Kobo. This one is too large."), Upload.MAX_BYTES / 1048576)
-                    or T(_("Could not add this book: %1"), err))
+        self:withAccessToken(function(token, token_err)
+            if token_err then
+                UIManager:close(progress)
+                self:notify(T(_("Could not add this book: %1"), token_err))
+                return
             end
-            return
-        end
-        -- Its title is the file name until processed, so the id finds it again.
-        local uploads = self.settings:readSetting("uploads", {})
-        uploads[path] = book.id
-        self.settings:saveSetting("uploads", uploads)
-        self:flushSettings()
-        self:notify(_("Added. Human Book is reading it, which takes a few minutes."))
+            ApiAsync.upload(self:apiBaseUrl(), token, path, Upload.filename(path), content_type, function(status, book, err)
+                UIManager:close(progress)
+                if not (status and status >= 200 and status < 300 and type(book) == "table" and book.id) then
+                    local refusal = status == 429 and type(book) == "table" and book.error
+                    self:notify(refusal or (status == 413
+                        and T(_("Books up to %1 MB can be added from the Kobo. This one is too large."), Upload.MAX_BYTES / 1048576)
+                        or T(_("Could not add this book: %1"), err or ("HTTP " .. tostring(status)))))
+                    return
+                end
+                -- Its title is the file name until processed, so the id finds it again.
+                local uploads = self.settings:readSetting("uploads", {})
+                uploads[path] = book.id
+                self.settings:saveSetting("uploads", uploads)
+                self:flushSettings()
+                -- It reports progress rather than asking anything, so it closes itself, as Synced. does.
+                UIManager:show(InfoMessage:new{ text = _("Added. Human Book is reading it, which takes a few minutes."), timeout = 3 })
+            end)
+        end)
     end)
 end
 
@@ -727,6 +733,21 @@ function HumanBook:settingsMenuItems()
                 viewItem(LibraryView.LIST, _("List")),
                 viewItem(LibraryView.GRID, _("Grid")),
             },
+            separator = true,
+        },
+        {
+            text_func = function() return T(_("Download folder: %1"), BD.dirpath(self:booksDir())) end,
+            keep_menu_open = true,
+            callback = function(touchmenu_instance)
+                require("ui/downloadmgr"):new{
+                    onConfirm = function(path)
+                        self.settings:saveSetting("books_dir", path)
+                        self:flushSettings()
+                        if touchmenu_instance then touchmenu_instance:updateItems() end
+                        self:notify(_("Books download here from now on. The old folder keeps its copies."))
+                    end,
+                }:chooseDir(self:booksDir())
+            end,
             separator = true,
         },
         {
@@ -859,9 +880,7 @@ function HumanBook:sendFeedback(signed_in)
             local draft = self.feedback_draft
             local sending = InfoMessage:new{ text = _("Sending...") }
             UIManager:show(sending)
-            UIManager:forceRePaint()
-            local api = Api:new{ base_url = self:apiBaseUrl(), token = signed_in and token or nil }
-            local ok, send_err = api:sendFeedback{
+            local body = Api.feedbackBody{
                 message = draft.message,
                 email = not signed_in and draft.email or nil,
                 subscribe = not signed_in and draft.subscribe or nil,
@@ -875,14 +894,17 @@ function HumanBook:sendFeedback(signed_in)
                 chunk_index = self.tracking and self.tracking.chunk,
                 percentage = self.tracking and self.ui.rolling and self.ui.rolling:getLastPercent() or nil,
             }
-            UIManager:close(sending)
-            if not ok then
-                logger.warn("Human Book: feedback not sent:", send_err)
-                self:showFeedback(FEEDBACK_FAILED)
-                return
-            end
-            self.feedback_draft = nil
-            self:notify(FEEDBACK_THANKS)
+            ApiAsync.request("POST", self:apiBaseUrl() .. "/feedback", signed_in and token or nil, body,
+                function(status, _data, send_err)
+                    UIManager:close(sending)
+                    if not (status and status >= 200 and status < 300) then
+                        logger.warn("Human Book: feedback not sent:", status or send_err)
+                        self:showFeedback(FEEDBACK_FAILED)
+                        return
+                    end
+                    self.feedback_draft = nil
+                    self:notify(FEEDBACK_THANKS)
+                end)
         end)
     end)
 end
@@ -1542,14 +1564,17 @@ end
 
 function HumanBook:showLibraryActions()
     local dialog
+    local function row(text, action)
+        return {{ text = text, callback = function() UIManager:close(dialog); action() end }}
+    end
+    local grid = self:libraryView() == LibraryView.GRID
     dialog = ButtonDialog:new{
-        buttons = {{{
-            text = self:syncLabel(),
-            callback = function()
-                UIManager:close(dialog)
-                self:sync()
-            end,
-        }}},
+        buttons = {
+            row(self:syncLabel(), function() self:sync() end),
+            row(grid and _("Show as list") or _("Show as grid"), function()
+                self:setLibraryView(grid and LibraryView.LIST or LibraryView.GRID)
+            end),
+        },
     }
     UIManager:show(dialog)
 end
@@ -1773,19 +1798,20 @@ function HumanBook:openSlug(slug)
         end
     end
     self:withNetwork(function()
-        local entries, err = self:api():getLibrary()
-        if not entries then
-            self:notify(T(_("Could not load library: %1"), err))
-            return
-        end
-        self:saveLibrary(entries)
-        for _i, entry in ipairs(self.settings:readSetting("library")) do
-            if entry.book.slug == slug then
-                self:openEntry(entry)
+        self:apiRequest("GET", "/library", nil, function(status, entries, err)
+            if status ~= 200 or type(entries) ~= "table" then
+                self:notify(T(_("Could not load library: %1"), err or ("HTTP " .. tostring(status))))
                 return
             end
-        end
-        self:notify(T(_("Book not in library: %1"), slug))
+            self:saveLibrary(entries)
+            for _i, entry in ipairs(self.settings:readSetting("library")) do
+                if entry.book.slug == slug then
+                    self:openEntry(entry)
+                    return
+                end
+            end
+            self:notify(T(_("Book not in library: %1"), slug))
+        end)
     end)
 end
 
@@ -1795,12 +1821,13 @@ function HumanBook:openEntry(entry)
     local path = self:bookPath(book)
     if not util.fileExists(path) then
         self:withNetwork(function()
-            local ok, err = self:downloadBook(book, path)
-            if not ok then
-                self:notify(T(_("Download failed: %1"), err))
-                return
-            end
-            self:showBook(path, book)
+            self:downloadBook(book, path, function(ok, err)
+                if not ok then
+                    self:notify(T(_("Download failed: %1"), err))
+                    return
+                end
+                self:showBook(path, book)
+            end)
         end)
         return
     end
@@ -1813,10 +1840,8 @@ function HumanBook:openEntry(entry)
     local version = self.structure_versions[book.id]
     local edited = version ~= nil and version ~= book.updatedAt and not self:isOpen(path)
     if edited and NetworkMgr:isConnected() then
-        self:withAccessToken(function(token, err)
-            local ok, download_err = false, err
-            if token then ok, download_err = self:downloadBook(book, path) end
-            if not ok then logger.warn("Human Book: kept the copy here of", book.slug, download_err) end
+        self:downloadBook(book, path, function(ok, err)
+            if not ok then logger.warn("Human Book: kept the copy here of", book.slug, err) end
             self:showBook(path, book)
         end)
         return
@@ -1824,16 +1849,32 @@ function HumanBook:openEntry(entry)
     self:showBook(path, book)
 end
 
---- Download a book with the structure that describes that copy. Blocks: the
--- reader is waiting to read it.
-function HumanBook:downloadBook(book, path)
-    local api = self:api()
-    local ok, err = api:downloadEpub(book, path)
-    if not ok then return false, err end
-    self:invalidateCover(path)
-    local full = api:getBook(book.id)
-    if full then self:cacheStructure(full) end
-    return true
+--- Download a book with the structure that describes that copy, in the
+-- background so a slow network leaves the page usable: `callback(ok, err)`.
+function HumanBook:downloadBook(book, path, callback)
+    local progress = InfoMessage:new{ text = T(_("Downloading “%1”…"), book.title) }
+    UIManager:show(progress)
+    self:withAccessToken(function(token, token_err)
+        if token_err then
+            UIManager:close(progress)
+            callback(false, token_err)
+            return
+        end
+        local url = string.format("%s/books/%s/epub", self:apiBaseUrl(), book.id)
+        ApiAsync.download(url, token, path, function(ok, err)
+            if not ok then
+                UIManager:close(progress)
+                callback(false, err)
+                return
+            end
+            self:invalidateCover(path)
+            self:apiRequest("GET", "/books/" .. Sync.escapePath(book.id), nil, function(status, full)
+                UIManager:close(progress)
+                if status == 200 then self:cacheStructure(full) end
+                callback(true)
+            end)
+        end)
+    end)
 end
 
 function HumanBook:showBook(path, book)
@@ -1878,15 +1919,6 @@ function HumanBook:cacheStructure(book)
         file:close()
     end
     return book.bookStructure
-end
-
---- Blocking: for menu actions that already run after whenConnected.
-function HumanBook:structureFor(book_id)
-    local cached = self:cachedStructure(book_id)
-    if cached then return cached end
-    local book, err = self:api():getBook(book_id)
-    if not book then return nil, err end
-    return self:cacheStructure(book)
 end
 
 --- Without blocking: for work done while the reader is reading.

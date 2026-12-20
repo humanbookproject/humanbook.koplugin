@@ -7,6 +7,7 @@ local ApiAsync = {}
 local worker = debug.getinfo(1, "S").source:sub(2):gsub("api_async%.lua$", "api_worker.lua")
 local chat_worker = debug.getinfo(1, "S").source:sub(2):gsub("api_async%.lua$", "chat_worker.lua")
 local download_worker = debug.getinfo(1, "S").source:sub(2):gsub("api_async%.lua$", "download_worker.lua")
+local upload_worker = debug.getinfo(1, "S").source:sub(2):gsub("api_async%.lua$", "upload_worker.lua")
 -- Answers that search the book can take a minute.
 local CHAT_TIMEOUT = 120
 -- A book over a Kobo's Wi-Fi: the worker gives up on a 30-second stall sooner.
@@ -64,6 +65,27 @@ function ApiAsync.download(url, token, path, callback)
             return
         end
         callback(response.ok == true, response.error)
+    end)
+end
+
+--- Add the file at `path` to the library in the background:
+-- `callback(status, data, err)`, as ApiAsync.request answers.
+-- @treturn function cancel
+function ApiAsync.upload(base_url, token, path, filename, content_type, callback)
+    local input = JSON.encode({
+        base_url = base_url, token = token, path = path, filename = filename, content_type = content_type,
+    })
+    return Worker.run(upload_worker, input, DOWNLOAD_TIMEOUT, function(raw, err)
+        if not raw then
+            callback(nil, nil, err)
+            return
+        end
+        local ok, response = pcall(JSON.decode, raw)
+        if not ok or type(response) ~= "table" then
+            callback(nil, nil, "invalid_worker_response")
+            return
+        end
+        callback(response.status, response.data, response.error)
     end)
 end
 

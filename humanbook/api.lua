@@ -95,8 +95,13 @@ end
 -- message and, signed out, an optional email and whether to send updates; the
 -- rest says where it came from.
 function Api:sendFeedback(feedback)
+    return self:_request("POST", "/feedback", Api.feedbackBody(feedback))
+end
+
+--- The body of POST /feedback, for the blocking call above and the background one.
+function Api.feedbackBody(feedback)
     local email = feedback.email and feedback.email:match("^%s*(.-)%s*$") or ""
-    return self:_request("POST", "/feedback", {
+    return {
         message = feedback.message,
         email = email ~= "" and email or nil,
         -- Updates go to an address, so there is nothing to subscribe without one.
@@ -109,7 +114,7 @@ function Api:sendFeedback(feedback)
         viewport = feedback.viewport,
         chunkIndex = feedback.chunk_index,
         percentage = feedback.percentage and math.max(0, math.min(1, feedback.percentage)) or nil,
-    })
+    }
 end
 
 --- Add the file at `path` to the reader's library: ask the API for a signed
