@@ -103,6 +103,18 @@ With SimpleUI, Human Book can go on your home screen: see [Your home screen](#yo
 
 Kobo Clara Colour, Kobo software 4.46, KOReader v2026.07.1.
 
+### Works with
+
+Tested alongside these, with what to know about each:
+
+| | Notes |
+| --- | --- |
+| [App Store](https://github.com/omer-faruq/appstore.koplugin) | Installs and updates Human Book. |
+| [Storefront](https://github.com/ultimatejimmy/storefront.koplugin) | Installs and updates Human Book; new versions can take a while to appear. |
+| [SimpleUI](https://github.com/doctorhetfield-cmd/simpleui.koplugin) | Human Book can go on its navigation bar: see [Human Book with SimpleUI](docs/simpleui.md). If SimpleUI's setup set your home folder, Human Book keeps its books in the folder it first used: see **H › Settings › Download folder**. |
+| [Neo QuickSettings](https://github.com/yanllsama/Neo-QuickSettings-for-KOReader) | Its shortcuts can run the **Human Book** actions. |
+| Customized menus | `filemanager_menu_order.lua` or `reader_menu_order.lua` hide the H: see [Menu not visible](#menu-not-visible). |
+
 Found a problem? Open an issue and attach `.adds/koreader/crash.log` from the Kobo. Human Book writes what it was doing there, without your sign-in or your books' text.
 
 Licensed under the GNU General Public License v3.0.
