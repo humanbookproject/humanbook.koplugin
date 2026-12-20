@@ -48,6 +48,16 @@ Answers stop at your page. If a question needs more, Human Book asks before it i
 
 <br clear="left">
 
+### Your home screen
+
+<img src=".github/readme/simpleui.png" align="left" width="33%" alt="SimpleUI's home screen on a Kobo, with a Human Book button on its navigation bar.">
+
+With [SimpleUI](https://github.com/doctorhetfield-cmd/simpleui.koplugin), Human Book can sit on your home screen's navigation bar.
+
+In **Simple UI › Settings › Quick Actions › Custom Quick Actions**, tap **Create Quick Action** and choose **System Actions › Human Book**. Then add it in **Simple UI › Settings › Navigation Bar › Tabs**.
+
+<br clear="left">
+
 ### Other bits and pieces
 
 - Chat on a book that isn't in your library offers to add it. EPUB, PDF, Word, HTML and Markdown work.
@@ -83,7 +93,7 @@ If you have customized KOReader's tabs with `filemanager_menu_order.lua` or `rea
 
 You can also put Human Book on a gesture (**Settings › Taps and gestures › Gesture manager**) or in a quick-menu plugin such as SimpleUI or Neo QuickSettings. Choose the action **Human Book**, which opens this menu, or **Human Book: Library** or **Human Book: Sync**.
 
-With SimpleUI: open **Simple UI › Settings › Quick Actions › Custom Quick Actions**, tap **Create Quick Action**, then choose **System Actions › Human Book**. Place it on your home screen or navigation bar like any other quick action.
+With SimpleUI, Human Book can go on your home screen: see [Your home screen](#your-home-screen).
 
 ### I can't check for updates
 
