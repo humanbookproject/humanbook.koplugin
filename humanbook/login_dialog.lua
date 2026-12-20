@@ -7,6 +7,7 @@ local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local VerticalSpan = require("ui/widget/verticalspan")
 local _ = require("gettext")
+local T = require("ffi/util").template
 
 local LoginDialog = {}
 
@@ -34,8 +35,10 @@ function LoginDialog.show(device_code, on_cancel)
             parent = dialog,
             not_focusable = true,
             align = "center",
+            -- Name the camera: "scan with your phone" alone suggests an app,
+            -- and there is no Android app.
             TextBoxWidget:new{
-                text = _("Scan with your phone, then confirm the code."),
+                text = _("Scan with your phone's camera."),
                 width = width, alignment = "center", face = Font:getFace("smallinfofont"),
             },
             VerticalSpan:new{ width = Device.screen:scaleBySize(12) },
@@ -44,13 +47,14 @@ function LoginDialog.show(device_code, on_cancel)
                 width = qr_size, height = qr_size,
             },
             VerticalSpan:new{ width = Device.screen:scaleBySize(12) },
+            -- Only the typed address needs the code: the QR code carries it.
+            TextBoxWidget:new{
+                text = T(_("Or go to %1 and enter:"), (device_code.verification_uri:gsub("^https://", ""))),
+                width = width, alignment = "center", face = Font:getFace("smallinfofont"),
+            },
             TextBoxWidget:new{
                 text = device_code.user_code,
                 width = width, alignment = "center", face = Font:getFace("tfont", 26),
-            },
-            TextBoxWidget:new{
-                text = _("Or open:") .. "\n" .. device_code.verification_uri,
-                width = width, alignment = "center", face = Font:getFace("smallinfofont"),
             },
         })
     end

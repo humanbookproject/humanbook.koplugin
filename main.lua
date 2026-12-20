@@ -66,7 +66,7 @@ local PLUGIN_DIR = debug.getinfo(1, "S").source:sub(2):match("^(.*)/[^/]+$")
 
 -- Human Book gets the first tab in the reader's and the file browser's menus.
 local TAB_ITEMS = {
-    "humanbook_library", "humanbook_ask", "humanbook_sync", "humanbook_account", "humanbook_settings",
+    "humanbook_library", "humanbook_ask", "humanbook_add", "humanbook_sync", "humanbook_account", "humanbook_settings",
     "humanbook_feedback",
 }
 local TAB_INSTALLED = HumanBookMenu.installTab(require("ui/elements/reader_menu_order"), HumanBookMenu.TAB, TAB_ITEMS)
@@ -331,8 +331,8 @@ function HumanBook:signIn()
                 self:refreshMenu()
                 if not self.tracking then self:startTracking() end
                 self:loadAccount(function(account)
-                    self:notify(account and T(_("Signed in as %1."), account.email)
-                        or _("Signed in. Open Human Book > Library to see your books."))
+                    local signed_in = account and T(_("Signed in as %1."), account.email) or _("Signed in.")
+                    self:notify(signed_in .. " " .. _([[Books in your Human Book library support new features like "Chat" and "Explain" and work across devices. Open H › Library or use the Human Book folder. Add existing books with H › Add to library.]]))
                     self:offerWifiRestore()
                 end)
             else
@@ -538,6 +538,14 @@ function HumanBook:currentBook()
     return books[self.ui.document.file]
 end
 
+--- Whether the open book is in the library: downloaded from it, or added
+-- from this Kobo and still being read by Human Book.
+function HumanBook:openBookAdded()
+    if self:currentBook() then return true end
+    local path = self.ui.document and self.ui.document.file
+    return path ~= nil and self.settings:readSetting("uploads", {})[path] ~= nil
+end
+
 function HumanBook:rememberBook(path, book)
     local books = self.settings:readSetting("books", {})
     books[path] = { id = book.id, slug = book.slug, title = book.title }
@@ -549,7 +557,8 @@ end
 -- holds: positions map through its chunks. For any other open book, open the
 -- library's copy when it has one, else offer to upload this file; once
 -- processed, the upload is the library's copy.
-function HumanBook:offerToAdd()
+--- `asked`: the reader chose Add to library, so there is nothing to confirm.
+function HumanBook:offerToAdd(asked)
     local path = self.ui.document.file
     local props = self.ui.document:getProps()
     local title = props and props.title or Upload.filename(path)
@@ -592,6 +601,10 @@ function HumanBook:offerToAdd()
         if size > Upload.MAX_BYTES then
             self:notify(T(_("Books up to %1 MB can be added from the Kobo. This one is %2 MB."),
                 Upload.MAX_BYTES / 1048576, string.format("%.1f", size / 1048576)))
+            return
+        end
+        if asked then
+            self:uploadOpenBook(path, title, content_type)
             return
         end
         UIManager:show(ConfirmBox:new{
@@ -647,6 +660,13 @@ function HumanBook:menuEntries(account_items)
         items[#items + 1] = { "humanbook_ask", {
             text = _("Chat"),
             callback = function() self:askHumanBook() end,
+        } }
+        items[#items + 1] = { "humanbook_add", {
+            text_func = function()
+                return self:openBookAdded() and _("Added to library") or _("Add to library")
+            end,
+            enabled_func = function() return self:signedIn() and not self:openBookAdded() end,
+            callback = function() self:offerToAdd(true) end,
         } }
     end
     items[#items + 1] = { "humanbook_sync", {
